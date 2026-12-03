@@ -512,6 +512,10 @@ def api_delete_post(post_id):
         db.commit()
         return (jsonify(ok=True), 200) if cursor.rowcount else (jsonify(error="Пост не найден"), 404)
 
+@app.route("/login")
+def login():
+    return render_template("login.html")
+
 
 if __name__ == "__main__":
     host = os.getenv("FLASK_HOST", "127.0.0.1")

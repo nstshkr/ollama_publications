@@ -24,19 +24,71 @@ function attachmentMarkup(f) {
   return `<div class="mb-2">${f.is_image ? `<img class="post-image rounded mb-1" loading="lazy" src="${url}" alt="${escapeHtml(f.filename)}">` : ''}<a class="d-block small text-break" href="${url}?download=1"><i class="bi bi-download me-1"></i>${escapeHtml(f.filename)}</a></div>`;
 }
 function renderPosts() {
-  emptyState.classList.toggle('d-none', posts.length > 0);
-  grid.innerHTML = posts.map((post, index) => `
-    <div class="col-md-6 col-xl-4"><article class="card post-card h-100 border-0 shadow-sm"><div class="card-body d-flex flex-column p-4">
-      <div class="d-flex flex-wrap gap-2 mb-3"><span class="badge text-bg-light border">${escapeHtml(new Date(post.date).toLocaleDateString('ru-RU'))}</span><span class="badge ${post.published ? 'text-bg-success' : 'text-bg-secondary'}">${post.published ? 'На главной' : 'Черновик'}</span></div>
-      <h3 class="h5 card-title text-dark">${escapeHtml(post.title)}</h3>
-      <p class="card-text text-muted" style="white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(post.content)}</p>
-      <div>${(post.attachments || []).map(attachmentMarkup).join('')}</div>
-      ${post.published ? `<a class="small mb-3" href="/publication/${Number(post.id)}">Открыть опубликованную статью</a>` : ''}
-      <div class="d-flex flex-wrap gap-2 mt-auto pt-3 border-top">
-        <button class="btn btn-sm btn-outline-primary" data-action="edit" data-index="${index}"><i class="bi bi-pencil me-1"></i>Редактировать</button>
-        <button class="btn btn-sm ${post.published ? 'btn-outline-secondary' : 'btn-primary'}" data-action="publish" data-index="${index}">${post.published ? 'Снять с публикации' : 'Выложить как статью'}</button>
-        <button class="btn btn-sm btn-outline-danger" data-action="delete" data-index="${index}"><i class="bi bi-trash me-1"></i>Удалить</button>
-      </div></div></article></div>`).join('');
+  grid.innerHTML = '';
+  if (posts.length === 0) {
+    emptyState.classList.remove('d-none');
+    return;
+  }
+  emptyState.classList.add('d-none');
+
+  posts.forEach((post) => {
+    const date = new Date(post.date).toLocaleDateString('ru-RU', { 
+      day: '2-digit', month: 'long', year: 'numeric' 
+    });
+
+    // Генерируем заглушки для фото в зависимости от выбора
+    let photosHtml = '';
+    if (post.photosCount === 1) {
+      photosHtml = `
+        <div class="mt-3 bg-light border rounded-3 d-flex flex-column align-items-center justify-content-center" style="height: 200px;">
+          <i class="bi bi-image text-muted fs-1 mb-2 opacity-50"></i>
+          <span class="text-muted small">Место для вашей фотографии</span>
+        </div>
+      `;
+    } else if (post.photosCount === 2) {
+      photosHtml = `
+        <div class="mt-3 d-flex gap-2">
+          <div class="bg-light border rounded-3 flex-grow-1 d-flex flex-column align-items-center justify-content-center" style="height: 120px;">
+            <i class="bi bi-image text-muted fs-3 mb-1 opacity-50"></i>
+            <span class="text-muted small text-center px-2">Фото 1</span>
+          </div>
+          <div class="bg-light border rounded-3 flex-grow-1 d-flex flex-column align-items-center justify-content-center" style="height: 120px;">
+            <i class="bi bi-image text-muted fs-3 mb-1 opacity-50"></i>
+            <span class="text-muted small text-center px-2">Фото 2</span>
+          </div>
+        </div>
+      `;
+    }
+
+    const card = `
+      <div class="col-md-6 col-xl-4">
+        <article class="card post-card h-100 border-0 shadow-sm">
+          <div class="card-body d-flex flex-column p-4">
+            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+              <span class="badge text-bg-light border">
+                <i class="bi bi-calendar3 me-1 text-muted"></i>${date}
+              </span>
+              <span class="author-chip bg-success-subtle text-success border-success-subtle" title="Автор">
+                <i class="bi bi-person-circle me-1"></i>Мой пост
+              </span>
+            </div>
+            <h3 class="h5 card-title mb-2 text-dark">${escapeHtml(post.title)}</h3>
+            <p class="card-text flex-grow-1 text-muted">${escapeHtml(post.content.substring(0, 150))}${post.content.length > 150 ? '...' : ''}</p>
+            
+            ${photosHtml} <!-- Вставляем заглушки для фото -->
+            
+            <div class="d-flex justify-content-between align-items-center mt-auto pt-3 border-top mt-3">
+              <a href="/publication/${post.id}" class="btn btn-sm btn-primary stretched-link px-3 rounded-pill">Читать</a>
+              <button class="btn btn-sm btn-outline-danger position-relative" onclick="deletePost(${post.id})" style="z-index:2;">
+                <i class="bi bi-trash"></i>
+              </button>
+            </div>
+          </div>
+        </article>
+      </div>
+    `;
+    grid.insertAdjacentHTML('beforeend', card);
+  });
 }
 async function loadPosts() {
   const data = await api('/api/posts');

@@ -1,0 +1,246 @@
+{% extends "base.html" %}
+{% block title %}Вход в систему{% endblock %}
+
+{% block content %}
+<div class="container d-flex justify-content-center align-items-center py-5" style="min-height: 80vh;">
+  
+  <div class="card border-0 shadow-lg rounded-4" style="max-width: 420px; width: 100%;">
+    <div class="card-body p-4 p-md-5">
+      
+      <div class="text-center mb-4">
+        <div class="auth-avatar mx-auto mb-3">
+          <i class="bi bi-person-fill text-white fs-1"></i>
+        </div>
+        <h3 class="fw-bold mb-1" id="auth-title">С возвращением!</h3>
+        <p class="text-muted small" id="auth-subtitle">Войдите, чтобы продолжить работу</p>
+      </div>
+
+      <ul class="nav nav-pills nav-justified mb-4 bg-light rounded-3 p-1" id="authTabs" role="tablist">
+        <li class="nav-item">
+          <button class="nav-link active rounded-3" id="login-tab" data-bs-toggle="pill" data-bs-target="#login-form" type="button" onclick="switchTab('login')">Вход</button>
+        </li>
+        <li class="nav-item">
+          <button class="nav-link rounded-3" id="register-tab" data-bs-toggle="pill" data-bs-target="#register-form" type="button" onclick="switchTab('register')">Регистрация</button>
+        </li>
+      </ul>
+
+      <div class="tab-content">
+        <!-- ФОРМА ВХОДА -->
+        <div class="tab-pane fade show active" id="login-form">
+          <form onsubmit="event.preventDefault(); simulateLogin();">
+            <div class="mb-3">
+              <label class="form-label text-muted small">Email</label>
+              <input type="email" id="login-email" class="form-control bg-light rounded-3" placeholder="name@example.com" required>
+            </div>
+            <div class="mb-4">
+              <div class="d-flex justify-content-between">
+                <label class="form-label text-muted small">Пароль</label>
+                <a href="#" class="text-primary small text-decoration-none" data-bs-toggle="modal" data-bs-target="#forgotPasswordModal" onclick="resetForgotModal()">Забыли?</a>
+              </div>
+              <input type="password" id="login-pass" class="form-control bg-light rounded-3" placeholder="••••••••" required>
+            </div>
+            <button type="submit" class="btn btn-primary w-100 rounded-3 py-2 fw-bold shadow-sm">Войти</button>
+          </form>
+        </div>
+
+        <!-- ФОРМА РЕГИСТРАЦИИ -->
+        <div class="tab-pane fade" id="register-form">
+          <form onsubmit="event.preventDefault(); simulateRegister();">
+            <div class="mb-3">
+              <label class="form-label text-muted small">Ваше имя</label>
+              <input type="text" id="reg-name" class="form-control bg-light rounded-3" placeholder="Иван Иванов" required>
+            </div>
+            <div class="mb-3">
+              <label class="form-label text-muted small">Email</label>
+              <input type="email" id="reg-email" class="form-control bg-light rounded-3" placeholder="name@example.com" required>
+            </div>
+            <div class="mb-3">
+              <label class="form-label text-muted small">Пароль</label>
+              <input type="password" id="reg-pass" class="form-control bg-light rounded-3" placeholder="Минимум 6 символов" required>
+              <div class="form-text small text-muted mt-1" id="pass-hint">Хотя бы 1 цифра и 1 спец. знак (!@#$%)</div>
+            </div>
+            <div class="form-check mb-4">
+              <input class="form-check-input" type="checkbox" id="terms" required>
+              <label class="form-check-label small text-muted" for="terms">
+                Я согласен с <a href="#" class="text-primary text-decoration-none" data-bs-toggle="modal" data-bs-target="#termsModal">условиями</a>
+              </label>
+            </div>
+            <button type="submit" class="btn btn-primary w-100 rounded-3 py-2 fw-bold shadow-sm">Создать аккаунт</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- ... Разделитель и соцсети оставляем без изменений ... -->
+      <div class="d-flex align-items-center my-4">
+        <hr class="flex-grow-1 text-muted opacity-25">
+        <span class="px-3 text-muted small">или</span>
+        <hr class="flex-grow-1 text-muted opacity-25">
+      </div>
+
+      <div class="d-flex justify-content-center gap-3">
+        <button class="btn social-btn" onclick="simulateOAuth('Яндекс')"><span class="fw-bold text-danger fs-5">Я</span></button>
+        <button class="btn social-btn" onclick="simulateOAuth('ВКонтакте')"><span class="fw-bold text-primary fs-5">VK</span></button>
+        <button class="btn social-btn" onclick="simulateOAuth('Google')"><i class="bi bi-google text-danger fs-5"></i></button>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- МОДАЛЬНОЕ ОКНО: Восстановление пароля -->
+<div class="modal fade" id="forgotPasswordModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow rounded-4">
+      
+      <div class="modal-header border-0 pb-0">
+        <h5 class="modal-title fw-bold">Восстановление пароля</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+
+      <div class="modal-body p-4">
+        <div id="reset-step-1">
+          <p class="text-muted small mb-4">Введите email или логин, указанный при регистрации. Мы отправим на него код подтверждения.</p>
+          <div class="mb-3">
+            <label class="form-label text-muted small">Email или логин</label>
+            <input type="text" id="reset-email" class="form-control bg-light rounded-3" placeholder="name@example.com" required>
+          </div>
+          <button type="button" class="btn btn-primary w-100 rounded-3 py-2 fw-bold" onclick="showResetStep2()">Получить код</button>
+        </div>
+
+        <div id="reset-step-2" class="d-none">
+          <p class="text-muted small mb-4">Мы отправили код на указанную почту (демо-режим). Введите его и придумайте новый пароль.</p>
+          <div class="mb-3">
+            <label class="form-label text-muted small">Код из письма</label>
+            <input type="text" class="form-control bg-light rounded-3 text-center fw-bold letter-spacing" placeholder="000000" maxlength="6">
+          </div>
+          <div class="mb-3">
+            <label class="form-label text-muted small">Новый пароль</label>
+            <input type="password" id="new-password" class="form-control bg-light rounded-3" placeholder="••••••••" required>
+            <div class="form-text small text-muted mt-1">Минимум 6 символов, 1 цифра и 1 спец. знак (!@#$%)</div>
+          </div>
+          <div class="mb-4">
+            <label class="form-label text-muted small">Повторите пароль</label>
+            <input type="password" id="confirm-password" class="form-control bg-light rounded-3" placeholder="••••••••" required>
+          </div>
+          <button type="button" class="btn btn-primary w-100 rounded-3 py-2 fw-bold" onclick="simulatePasswordReset()">Сменить пароль</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+<!-- МОДАЛЬНОЕ ОКНО: Правила и условия -->
+<div class="modal fade" id="termsModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content border-0 shadow rounded-4">
+        <div class="modal-header border-0 pb-0">
+          <h5 class="modal-title fw-bold">Пользовательское соглашение</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body p-4 text-muted small">
+          <p><strong>1. Общие положения</strong><br>Настоящее Пользовательское соглашение регулирует отношения между администрацией сайта «Ollama Pub» и пользователем.</p>
+          <p><strong>2. Использование сервиса</strong><br>Сайт предоставляется для автоматической обработки и каталогизации научных статей с помощью локальных нейросетей.</p>
+          <p><strong>3. Конфиденциальность</strong><br>Все ваши заметки и напоминания хранятся локально в вашем браузере (в демо-версии) и не передаются третьим лицам. Мы уважаем вашу приватность.</p>
+          <p><strong>4. Ответственность</strong><br>Пользователь обязуется не использовать сервис для распространения запрещенного контента или вредоносного кода.</p>
+          <p class="mb-0"><em>Это демонстрационный текст.</em></p>
+        </div>
+        <div class="modal-footer border-0">
+          <button type="button" class="btn btn-primary rounded-pill px-4" data-bs-dismiss="modal">Понятно</button>
+        </div>
+      </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Функция проверки пароля
+  function validatePasswordStrength(p) {
+    if (p.length < 6) return false;
+    if (!/\d/.test(p)) return false; // хотя бы 1 цифра
+    if (!/[!@#$%^&*(),.?":{}|<>_+\-]/.test(p)) return false; // хотя бы 1 спецзнак
+    return true;
+  }
+
+  function switchTab(type) {
+    const title = document.getElementById('auth-title');
+    const subtitle = document.getElementById('auth-subtitle');
+    if (type === 'login') {
+      title.textContent = 'С возвращением!';
+      subtitle.textContent = 'Войдите, чтобы продолжить работу';
+    } else {
+      title.textContent = 'Создать аккаунт';
+      subtitle.textContent = 'Присоединяйтесь к каталогу';
+    }
+  }
+
+  // Имитация входа
+  function simulateLogin() {
+    const email = document.getElementById('login-email').value;
+    saveUserToStorage(email.split('@')[0], 'user', 'bi-person-fill');
+  }
+
+  // Имитация регистрации
+  function simulateRegister() {
+    const name = document.getElementById('reg-name').value;
+    const pass = document.getElementById('reg-pass').value;
+    
+    if (!validatePasswordStrength(pass)) {
+      alert('Пароль слишком простой! Нужно: минимум 6 символов, хотя бы 1 цифра и 1 спец. знак.');
+      return;
+    }
+    
+    saveUserToStorage(name, 'user', 'bi-person-fill');
+  }
+
+  // Сохранение пользователя и редирект на главную
+  function saveUserToStorage(username, role, avatar) {
+    const user = { username: username, role: role, avatar: avatar, isCustomAvatar: false };
+    localStorage.setItem('currentUser', JSON.stringify(user));
+    
+    alert('Успешный вход! Перенаправление на главную...');
+    window.location.href = '/';
+  }
+
+  function simulateOAuth(provider) {
+    // При входе через соцсеть просто создаем пользователя
+    saveUserToStorage('Пользователь ' + provider, 'user', 'bi-person-fill');
+  }
+
+  // Восстановление пароля
+  function resetForgotModal() {
+    document.getElementById('reset-step-1').classList.remove('d-none');
+    document.getElementById('reset-step-2').classList.add('d-none');
+    document.getElementById('reset-email').value = '';
+  }
+
+  function showResetStep2() {
+    const email = document.getElementById('reset-email').value.trim();
+    if (!email) { alert('Пожалуйста, введите почту или логин'); return; }
+    document.getElementById('reset-step-1').classList.add('d-none');
+    document.getElementById('reset-step-2').classList.remove('d-none');
+  }
+
+  function simulatePasswordReset() {
+    const pass = document.getElementById('new-password').value;
+    const confirm = document.getElementById('confirm-password').value;
+    
+    if (!validatePasswordStrength(pass)) {
+      alert('Пароль слишком простой! Нужно: минимум 6 символов, 1 цифра и 1 спец. знак.');
+      return;
+    }
+    if (pass !== confirm) { alert('Пароли не совпадают!'); return; }
+
+    const btn = event.target;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Сохранение...';
+    btn.disabled = true;
+
+    setTimeout(() => {
+      btn.innerHTML = 'Сменить пароль';
+      btn.disabled = false;
+      bootstrap.Modal.getInstance(document.getElementById('forgotPasswordModal')).hide();
+      alert('Пароль успешно изменен! (Демо-режим)');
+    }, 1000);
+  }
+</script>
+{% endblock %}

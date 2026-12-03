@@ -11,8 +11,8 @@
 </head>
 <body class="d-flex bg-light">
 
-  <!-- Боковая панель (Sidebar) -->
   <aside class="sidebar bg-white border-end d-flex flex-column flex-shrink-0 p-3 shadow-sm">
+    <!-- ... (Меню слева оставляем без изменений) ... -->
     <a href="/" id="logo-trigger" class="d-flex align-items-center mb-4 text-decoration-none text-dark">
       <div class="bg-primary text-white rounded p-1 me-2">
         <i class="bi bi-journal-richtext fs-5 lh-1"></i>
@@ -20,66 +20,112 @@
       <span class="fs-5 fw-bold">Ollama Pub</span>
     </a>
     <hr class="text-muted opacity-25">
-    
     <ul class="nav nav-pills flex-column mb-auto gap-1">
-      <li class="nav-item">
-        <a href="/" class="nav-link {% if request.path == '/' %}active{% endif %}">
-          <i class="bi bi-house-door me-2"></i> Публикации
-        </a>
-      </li>
-      <li class="nav-item">
-        <a href="/notes" class="nav-link {% if request.path == '/notes' %}active{% endif %}">
-          <i class="bi bi-journal-text me-2"></i> Заметки
-        </a>
-      </li>
-      <li class="nav-item">
-        <a href="/reminders" class="nav-link {% if request.path == '/reminders' %}active{% endif %}">
-          <i class="bi bi-bell me-2"></i> Напоминания
-        </a>
-      </li>
-      <li class="nav-item">
-        <a href="/posts" class="nav-link {% if request.path == '/posts' %}active{% endif %}">
-          <i class="bi bi-send me-2"></i> Мои посты
-        </a>
-      </li>
+      <li class="nav-item"><a href="/" class="nav-link {% if request.path == '/' %}active{% endif %}"><i class="bi bi-house-door me-2"></i> Публикации</a></li>
+      <li class="nav-item"><a href="/notes" class="nav-link {% if request.path == '/notes' %}active{% endif %}"><i class="bi bi-journal-text me-2"></i> Заметки</a></li>
+      <li class="nav-item"><a href="/reminders" class="nav-link {% if request.path == '/reminders' %}active{% endif %}"><i class="bi bi-bell me-2"></i> Напоминания</a></li>
+      <li class="nav-item"><a href="/posts" class="nav-link {% if request.path == '/posts' %}active{% endif %}"><i class="bi bi-send me-2"></i> Мои посты</a></li>
     </ul>
-    
-    <div class="mt-auto text-muted small px-2">
-      <i class="bi bi-info-circle me-1"></i> Версия 2.1
-    </div>
+    <div class="mt-auto text-muted small px-2"><i class="bi bi-info-circle me-1"></i> Версия 2.2</div>
   </aside>
 
-  <!-- Основная область -->
   <div class="main-wrapper flex-grow-1 d-flex flex-column min-vh-100">
-    
-    <!-- Верхняя шапка (место для будущей регистрации) -->
-    <header class="bg-white border-bottom py-3 px-4 d-flex justify-content-between align-items-center shadow-sm">
+    <header class="bg-white border-bottom py-2 px-4 d-flex justify-content-between align-items-center shadow-sm">
       <div class="text-muted fw-medium">Рабочее пространство</div>
-      <div>
-        <!-- Здесь позже появится кнопка "Войти" -->
-        <button class="btn btn-sm btn-outline-secondary rounded-pill px-3">
-          <i class="bi bi-person-circle me-1"></i> Войти
-        </button>
+      
+      <!-- Зона авторизации -->
+      <div id="auth-header-area">
+        <!-- Скрипт вставит сюда либо кнопку Войти, либо аватарку -->
       </div>
     </header>
 
-    <!-- Контентная часть (скроллится) -->
     <main class="p-4 flex-grow-1">
       {% block content %}{% endblock %}
     </main>
-
   </div>
 
-  <!-- Уведомления -->
+  <!-- МОДАЛЬНОЕ ОКНО: Профиль пользователя -->
+  <div class="modal fade" id="profileModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow rounded-4">
+        <div class="modal-header border-0 pb-0">
+          <h5 class="modal-title fw-bold">Мой профиль</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body p-4">
+          
+          <div class="text-center mb-4">
+            <div id="profile-avatar-preview" class="mx-auto mb-2 rounded-circle bg-primary text-white d-flex align-items-center justify-content-center overflow-hidden" style="width: 80px; height: 80px; font-size: 2rem;">
+              <i class="bi bi-person-fill"></i>
+            </div>
+            <button class="btn btn-sm btn-outline-secondary rounded-pill" onclick="document.getElementById('avatar-upload').click()">
+              Загрузить фото
+            </button>
+            <input type="file" id="avatar-upload" class="d-none" accept="image/*" onchange="handleAvatarUpload(event)">
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label text-muted small">Выберите умный значок</label>
+            <div class="d-flex justify-content-center gap-2 flex-wrap" id="smart-icons">
+              <button class="btn btn-light border rounded-circle fs-5" onclick="setSmartIcon('bi-book')"><i class="bi bi-book text-primary"></i></button>
+              <button class="btn btn-light border rounded-circle fs-5" onclick="setSmartIcon('bi-robot')"><i class="bi bi-robot text-success"></i></button>
+              <button class="btn btn-light border rounded-circle fs-5" onclick="setSmartIcon('bi-cpu')"><i class="bi bi-cpu text-warning"></i></button>
+              <button class="btn btn-light border rounded-circle fs-5" onclick="setSmartIcon('bi-lightbulb')"><i class="bi bi-lightbulb text-danger"></i></button>
+              <button class="btn btn-light border rounded-circle fs-5" onclick="setSmartIcon('bi-mortarboard')"><i class="bi bi-mortarboard text-info"></i></button>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label text-muted small">Ваш никнейм</label>
+            <input type="text" id="profile-nickname" class="form-control bg-light rounded-3">
+          </div>
+
+          <div class="row g-2 mb-4 text-center">
+            <div class="col-4">
+              <div class="bg-light rounded-3 p-2 border">
+                <h4 class="fw-bold mb-0 text-primary" id="stat-total">0</h4>
+                <small class="text-muted" style="font-size: 0.7rem;">Всего</small>
+              </div>
+            </div>
+            <div class="col-4">
+              <div class="bg-light rounded-3 p-2 border">
+                <h4 class="fw-bold mb-0 text-warning" id="stat-drafts">0</h4>
+                <small class="text-muted" style="font-size: 0.7rem;">Черновики</small>
+              </div>
+            </div>
+            <div class="col-4">
+              <div class="bg-light rounded-3 p-2 border">
+                <h4 class="fw-bold mb-0 text-success" id="stat-published">0</h4>
+                <small class="text-muted" style="font-size: 0.7rem;">Опубликовано</small>
+              </div>
+            </div>
+          </div>
+
+          <div class="d-flex justify-content-between align-items-center bg-light p-3 rounded-3 border mb-3">
+            <div>
+              <span class="fw-bold d-block">Средний рейтинг</span>
+              <small class="text-muted">Оценка ваших статей</small>
+            </div>
+            <div class="text-end">
+              <h5 class="fw-bold text-warning mb-0">4.8 <i class="bi bi-star-fill"></i></h5>
+            </div>
+          </div>
+
+          <button class="btn btn-primary w-100 rounded-3" onclick="saveProfile()">Сохранить профиль</button>
+          <button class="btn btn-outline-danger w-100 rounded-3 mt-2" onclick="logout()">Выйти из аккаунта</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div class="toast-container position-fixed bottom-0 end-0 p-3" id="toastContainer"></div>
-  <!-- Холст для снега -->
   <canvas id="snow-canvas" style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 9999; display: none;"></canvas>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
   <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/ru.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
   <script src="{{ url_for('static', filename='js/confetti.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/profile.js') }}"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

@@ -31,33 +31,60 @@
     </div>
   </div>
 
-    <div class="mb-4">
+  <div class="mb-4">
     <h2 class="h6 text-uppercase text-muted fw-semibold mb-2">Ключевые слова</h2>
     {% for k in article.keywords %}<span class="badge keyword-badge me-1">{{ k }}</span>{% else %}Неизвестно{% endfor %}
   </div>
 
-  <div class="card border-0 shadow-sm">
+  <div class="card border-0 shadow-sm mb-5">
     <div class="card-body p-4">
       <h2 class="h6 text-uppercase text-muted fw-semibold mb-3">Источники</h2>
       <div class="d-flex flex-wrap gap-2">
         <a class="btn btn-primary" href="{{ article.annotation_open_url }}" target="_blank" rel="noopener noreferrer">
           <i class="bi bi-box-arrow-up-right me-1"></i>Посмотреть аннотацию
         </a>
-        {% if article.disk_url and not article.disk_is_annotation %}
-        <a class="btn btn-outline-secondary" href="{{ article.disk_url }}" target="_blank" rel="noopener noreferrer">Файл статьи на Диске</a>
-        {% endif %}
         {% if article.article_url %}
         <a class="btn btn-outline-primary" href="{{ article.article_url }}" target="_blank" rel="noopener">
           <i class="bi bi-file-earmark-text me-1"></i>Оригинальная статья
         </a>
-        {% else %}
-        <span class="text-muted align-self-center">Ссылка на статью: Неизвестно</span>
         {% endif %}
       </div>
-      {% if request.args.get('disk_unavailable') %}
-      <p class="alert alert-warning mt-3 mb-0">Файл аннотации на Яндекс Диске недоступен или ссылка не ведёт к отдельному файлу. Выше показана сохранённая копия аннотации из базы.</p>
-      {% endif %}
     </div>
   </div>
+
+  <!-- БЛОК РЕЙТИНГА -->
+  <div class="card border-0 shadow-sm mb-5 bg-light">
+    <div class="card-body p-4 text-center">
+      <h2 class="h5 fw-bold mb-3">Оцените эту статью</h2>
+      <div id="rating-container" class="d-flex justify-content-center gap-1 mb-3">
+        <!-- Звезды будут вставлены через JS -->
+      </div>
+      <p class="text-muted small mb-0" id="rating-text">Нажмите на звезду, чтобы поставить оценку от 1 до 10</p>
+    </div>
+  </div>
+
+  <!-- БЛОК РЕКОМЕНДАЦИЙ -->
+  <div class="mb-4">
+    <h2 class="h4 fw-bold mb-3"><i class="bi bi-stars text-warning me-2"></i>Рекомендуем почитать</h2>
+    <p class="text-muted small mb-4">Статьи с похожими ключевыми словами (совпадение от 65%)</p>
+    <div id="recommendations-grid" class="row g-4">
+      <!-- Карточки рекомендаций будут вставлены через JS -->
+    </div>
+    <div id="no-recommendations" class="text-center py-4 d-none text-muted bg-white rounded-3 shadow-sm border">
+      <i class="bi bi-search display-4 opacity-50 mb-3"></i>
+      <p class="mb-0">Похожих статей пока не найдено.</p>
+    </div>
+  </div>
+
 </div>
+{% endblock %}
+
+{% block scripts %}
+<!-- Передаем данные через data-атрибуты -->
+<div id="article-data" class="d-none" 
+     data-id="{{ article.sheet_row }}" 
+     data-keywords="{{ article.keywords | default([], true) | tojson | forceescape }}">
+</div>
+
+<script src="{{ url_for('static', filename='js/article.js') }}"></script>
 {% endblock %}
