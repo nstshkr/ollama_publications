@@ -105,7 +105,7 @@ function renderCard(a) {
               <i class="bi bi-person-circle me-1"></i>${escapeHtml(a.annotation_author || "Неизвестно")}
             </span>
           </div>
-          ${isPost && a.cover_url ? `<img class="publication-cover rounded mb-3" loading="lazy" src="${escapeHtml(a.cover_url)}" alt="Иллюстрация статьи">` : ''}
+          ${isPost && a.cover_url ? `<img class="publication-cover rounded mb-3" loading="lazy" referrerpolicy="no-referrer" src="${escapeHtml(a.cover_url)}" alt="Иллюстрация статьи">` : ''}
           <h3 class="h5 card-title mb-2 text-dark">${escapeHtml(a.topic || "Неизвестно")}</h3>
           <p class="text-muted small mb-2">
             <i class="bi bi-people me-1"></i>${escapeHtml(isPost ? "Авторская публикация" : (authors || "Неизвестно"))}

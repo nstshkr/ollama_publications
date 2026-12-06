@@ -15,8 +15,10 @@ from datetime import datetime
 from pathlib import Path
 
 from dotenv import load_dotenv
-from flask import Flask, abort, jsonify, render_template, request, send_file, url_for, redirect
+from flask import Flask, abort, jsonify, render_template, request, send_file, url_for, redirect, g
 
+from accounts import configure
+from illustrations import LAYOUTS, selected_image, suggest
 from main import connect_db  # переиспользуем создание схемы из main.py
 
 ROOT = Path(__file__).resolve().parent
@@ -177,7 +179,7 @@ def fetch_articles(q: str = "", author: str = "", date_from: str = "", date_to: 
         with closing(posts_db()) as postdb:
             for row in postdb.execute("SELECT p.*, a.published_at FROM posts p JOIN published_posts a ON a.post_id=p.id"):
                 item = public_post(row, postdb)
-                if author and author != POST_AUTHOR:
+                if author and author != item["annotation_author"]:
                     continue
                 if q and q.casefold() not in (item["topic"] + "\n" + item["annotation_text"]).casefold():
                     continue
@@ -219,8 +221,8 @@ def fetch_authors() -> list[str]:
         ).fetchall()
         authors = [r["annotation_author"] for r in rows]
         with closing(posts_db()) as postdb:
-            if postdb.execute("SELECT 1 FROM published_posts LIMIT 1").fetchone() and POST_AUTHOR not in authors:
-                authors.append(POST_AUTHOR)
+            for r in postdb.execute("SELECT DISTINCT COALESCE(u.username,?) AS name FROM published_posts a JOIN posts p ON p.id=a.post_id LEFT JOIN users u ON u.id=p.owner_id",(POST_AUTHOR,)):
+                if r['name'] not in authors: authors.append(r['name'])
         return sorted(authors, key=str.casefold)
     finally:
         db.close()
@@ -367,7 +369,7 @@ def api_generate_post():
 
 
 def posts_db():
-    db = get_db()
+    db = account_db()
     db.execute("CREATE TABLE IF NOT EXISTS posts (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, content TEXT NOT NULL, date TEXT NOT NULL)")
     db.execute("PRAGMA foreign_keys=ON")
     db.execute("""CREATE TABLE IF NOT EXISTS published_posts (
@@ -378,6 +380,13 @@ def posts_db():
         post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
         filename TEXT NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL, data BLOB NOT NULL)""")
     db.execute("CREATE INDEX IF NOT EXISTS post_files_post_idx ON post_files(post_id)")
+    db.commit()
+    # Additive migration: unowned legacy drafts stay private until explicitly assigned offline.
+    db.commit()
+    db.execute('BEGIN IMMEDIATE')
+    cols={r['name'] for r in db.execute('PRAGMA table_info(posts)')}
+    for name, definition in [('owner_id','INTEGER'),('layout',"TEXT NOT NULL DEFAULT 'text'"),('image_json','TEXT')]:
+        if name not in cols: db.execute(f'ALTER TABLE posts ADD COLUMN {name} {definition}')
     db.commit()
     return db
 
@@ -390,6 +399,7 @@ def attachments(db, post_id):
 
 def post_dict(db, row):
     item = dict(row)
+    item["image"] = json.loads(item.pop("image_json") or "null")
     item["attachments"] = attachments(db, row["id"])
     item["published"] = bool(item.get("published_at"))
     return item
@@ -397,12 +407,14 @@ def post_dict(db, row):
 
 def public_post(row, db):
     files = attachments(db, row["id"])
-    return {"kind": "post", "post_id": row["id"], "sheet_row": str(row["id"]),
+    owner=db.execute('SELECT username FROM users WHERE id=?',(row['owner_id'],)).fetchone() if row['owner_id'] else None
+    image=json.loads(row['image_json'] or 'null')
+    return {"layout":row['layout'],"image":image,"kind": "post", "post_id": row["id"], "sheet_row": str(row["id"]),
             "topic": row["title"], "annotation_text": row["content"],
-            "annotation_date": row["published_at"][:10], "annotation_author": POST_AUTHOR,
+            "annotation_date": row["published_at"][:10], "annotation_author": owner["username"] if owner else POST_AUTHOR,
             "article_authors": [], "keywords": [], "disk_url": "", "disk_is_annotation": False,
             "detail_url": url_for("published_post_detail", post_id=row["id"]), "attachments": files,
-            "cover_url": next((f["url"] for f in files if f["is_image"]), "")}
+            "cover_url": image["url"] if image and row["layout"]!="text" else next((f["url"] for f in files if f["is_image"]), "")}
 
 
 @app.route("/publication/<int:post_id>")
@@ -429,7 +441,7 @@ def image_mime(data):
 @app.get("/api/posts/<int:post_id>/files/<int:file_id>")
 def post_file(post_id, file_id):
     with closing(posts_db()) as db:
-        row = db.execute("SELECT * FROM post_files WHERE post_id=? AND id=?", (post_id, file_id)).fetchone()
+        row = db.execute("SELECT f.* FROM post_files f JOIN posts p ON p.id=f.post_id LEFT JOIN published_posts a ON a.post_id=p.id WHERE f.post_id=? AND f.id=? AND (a.post_id IS NOT NULL OR p.owner_id=?)", (post_id, file_id, g.user['id'] if g.user else None)).fetchone()
         if not row:
             abort(404)
         response = send_file(io.BytesIO(row["data"]), mimetype=row["mime"], download_name=row["filename"],
@@ -444,14 +456,19 @@ def post_file(post_id, file_id):
 def api_posts():
     with closing(posts_db()) as db:
         if request.method == "GET":
-            return jsonify(items=[post_dict(db, r) for r in db.execute("SELECT p.*, a.published_at FROM posts p LEFT JOIN published_posts a ON p.id=a.post_id ORDER BY p.id DESC")])
+            return jsonify(items=[post_dict(db, r) for r in db.execute("SELECT p.*, a.published_at FROM posts p LEFT JOIN published_posts a ON p.id=a.post_id WHERE p.owner_id=? ORDER BY p.id DESC",(g.user["id"],))])
         data = request.get_json(silent=True) or {}
         if not isinstance(data, dict) or any(not isinstance(data.get(k), str) or not data[k].strip() for k in ("title", "content")):
             return jsonify(error="Заполните заголовок и текст"), 400
         title, content = data["title"].strip(), data["content"].strip()
         if len(title) > 500 or len(content) > 150000:
             return jsonify(error="Пост слишком большой"), 400
-        cursor = db.execute("INSERT INTO posts(title,content,date) VALUES (?,?,?)", (title, content, datetime.now(pipeline.timezone.utc).isoformat()))
+        layout=data.get('layout','text')
+        if not isinstance(layout,str) or layout not in LAYOUTS: return jsonify(error='Некорректный шаблон'),400
+        try: image=selected_image(data.get('image_token'))
+        except (ValueError,TypeError): return jsonify(error='Некорректное изображение; повторите поиск'),400
+        cursor = db.execute("INSERT INTO posts(title,content,date,owner_id,layout,image_json) VALUES (?,?,?,?,?,?)", (title, content, datetime.now(pipeline.timezone.utc).isoformat(),g.user['id'],layout,json.dumps(image) if image else None))
+        if data.get('publish') is True: db.execute('INSERT INTO published_posts VALUES (?,?)',(cursor.lastrowid,datetime.now(pipeline.timezone.utc).isoformat()))
         db.commit()
         return jsonify(id=cursor.lastrowid), 201
 
@@ -479,13 +496,20 @@ def api_edit_post(post_id):
         new_files.append((filename, image_mime(data), len(data), data))
     with closing(posts_db()) as db, db:
         db.execute("BEGIN IMMEDIATE")
-        if not db.execute("SELECT 1 FROM posts WHERE id=?", (post_id,)).fetchone():
+        if not db.execute("SELECT 1 FROM posts WHERE id=? AND owner_id=?", (post_id,g.user["id"])).fetchone():
             return jsonify(error="Пост не найден"), 404
         existing = {r["id"]: r["size"] for r in db.execute("SELECT id,size FROM post_files WHERE post_id=?", (post_id,))}
         if not remove_ids.issubset(existing):
             return jsonify(error="Вложение не найдено в этом посте"), 400
         if sum(size for k, size in existing.items() if k not in remove_ids) + sum(f[2] for f in new_files) > POST_FILES_LIMIT:
             return jsonify(error="Суммарный размер вложений не должен превышать 30 МиБ"), 400
+        layout=request.form.get('layout')
+        if layout is not None and layout not in LAYOUTS: return jsonify(error='Некорректный шаблон'),400
+        if 'image_token' in request.form:
+            try: image=selected_image(request.form['image_token'])
+            except (ValueError,TypeError): return jsonify(error='Некорректное изображение; повторите поиск'),400
+            db.execute('UPDATE posts SET image_json=? WHERE id=?',(json.dumps(image) if image else None,post_id))
+        if layout is not None: db.execute('UPDATE posts SET layout=? WHERE id=?',(layout,post_id))
         db.execute("UPDATE posts SET title=?,content=? WHERE id=?", (title, content, post_id))
         db.executemany("DELETE FROM post_files WHERE post_id=? AND id=?", [(post_id, i) for i in remove_ids])
         db.executemany("INSERT INTO post_files(post_id,filename,mime,size,data) VALUES (?,?,?,?,?)", [(post_id, *f) for f in new_files])
@@ -496,7 +520,7 @@ def api_edit_post(post_id):
 def api_publish_post(post_id):
     with closing(posts_db()) as db, db:
         db.execute("BEGIN IMMEDIATE")
-        if not db.execute("SELECT 1 FROM posts WHERE id=?", (post_id,)).fetchone():
+        if not db.execute("SELECT 1 FROM posts WHERE id=? AND owner_id=?", (post_id,g.user["id"])).fetchone():
             return jsonify(error="Пост не найден"), 404
         if request.method == "DELETE":
             db.execute("DELETE FROM published_posts WHERE post_id=?", (post_id,))
@@ -508,7 +532,7 @@ def api_publish_post(post_id):
 @app.delete("/api/posts/<int:post_id>")
 def api_delete_post(post_id):
     with closing(posts_db()) as db:
-        cursor = db.execute("DELETE FROM posts WHERE id=?", (post_id,))
+        cursor = db.execute("DELETE FROM posts WHERE id=? AND owner_id=?", (post_id,g.user["id"]))
         db.commit()
         return (jsonify(ok=True), 200) if cursor.rowcount else (jsonify(error="Пост не найден"), 404)
 
@@ -516,6 +540,21 @@ def api_delete_post(post_id):
 def login():
     return render_template("login.html")
 
+
+account_db = configure(app, get_db)
+
+@app.post('/api/images/suggest')
+def api_images():
+    data=request.get_json(silent=True) or {}
+    if not isinstance(data,dict): return jsonify(error='Некорректный запрос'),400
+    title,content=data.get('title',''),data.get('content','')
+    if not isinstance(title,str) or not isinstance(content,str) or not content.strip() or len(title)>500 or len(content)>150000: return jsonify(error='Введите текст статьи'),400
+    exclude=data.get('exclude',[])
+    if not isinstance(exclude,list) or any(not isinstance(x,str) for x in exclude) or len(exclude)>100: return jsonify(error='Некорректный запрос'),400
+    try: return jsonify(items=suggest(title+'\n'+content,*ollama_settings(),exclude=exclude))
+    except Exception:
+        app.logger.exception('Image search failed')
+        return jsonify(error='Не удалось подобрать изображения. Проверьте Ollama и интернет, затем повторите поиск.'),502
 
 if __name__ == "__main__":
     host = os.getenv("FLASK_HOST", "127.0.0.1")

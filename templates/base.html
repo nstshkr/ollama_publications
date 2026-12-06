@@ -107,7 +107,7 @@
               <small class="text-muted">Оценка ваших статей</small>
             </div>
             <div class="text-end">
-              <h5 class="fw-bold text-warning mb-0">4.8 <i class="bi bi-star-fill"></i></h5>
+              <h5 class="fw-bold text-warning mb-0">—</h5>
             </div>
           </div>
 
@@ -125,6 +125,8 @@
   <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
   <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/ru.js"></script>
   <script src="{{ url_for('static', filename='js/confetti.js') }}"></script>
+  <script type="application/json" id="site-state">{{ {'user':current_user,'csrf':csrf_token,'workspace':workspace}|tojson }}</script>
+  <script src="{{ url_for('static', filename='js/session.js') }}"></script>
   <script src="{{ url_for('static', filename='js/profile.js') }}"></script>
   {% block scripts %}{% endblock %}
 </body>

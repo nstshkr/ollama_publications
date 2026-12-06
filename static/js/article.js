@@ -17,7 +17,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const ratingText = document.getElementById('rating-text');
     
     if (ratingContainer) {
-      let ratings = JSON.parse(localStorage.getItem('article_ratings')) || {};
+      let ratings = JSON.parse(workspaceStorage.getItem('article_ratings')) || {};
       let currentRating = ratings[currentArticleId] || 0;
       let hoverRating = 0;
   
@@ -37,7 +37,7 @@ document.addEventListener("DOMContentLoaded", () => {
           star.onclick = () => {
             currentRating = i;
             ratings[currentArticleId] = currentRating;
-            localStorage.setItem('article_ratings', JSON.stringify(ratings));
+            workspaceStorage.setItem('article_ratings', JSON.stringify(ratings));
             hoverRating = 0;
             renderRating();
             ratingText.innerHTML = `Спасибо! Вы поставили <b>${currentRating} из 10</b> баллов.`;

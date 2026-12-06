@@ -1,4 +1,4 @@
-let reminders = JSON.parse(localStorage.getItem('my_reminders')) || [];
+let reminders = JSON.parse(workspaceStorage.getItem('my_reminders')) || [];
 const container = document.getElementById('reminders-container');
 const emptyState = document.getElementById('empty-reminders');
 const createReminderModal = new bootstrap.Modal(document.getElementById('createReminderModal'));
@@ -125,13 +125,13 @@ function renderReminders() {
 
 window.toggleDone = function(index) {
   reminders[index].done = !reminders[index].done;
-  localStorage.setItem('my_reminders', JSON.stringify(reminders));
+  workspaceStorage.setItem('my_reminders', JSON.stringify(reminders));
   renderReminders();
 };
 
 window.deleteReminder = function(index) {
   reminders.splice(index, 1);
-  localStorage.setItem('my_reminders', JSON.stringify(reminders));
+  workspaceStorage.setItem('my_reminders', JSON.stringify(reminders));
   renderReminders();
 };
 
@@ -148,7 +148,7 @@ document.getElementById('save-reminder-btn').addEventListener('click', () => {
   }
 
   reminders.push({ id: Date.now(), text, time, done: false, notified: false });
-  localStorage.setItem('my_reminders', JSON.stringify(reminders));
+  workspaceStorage.setItem('my_reminders', JSON.stringify(reminders));
   
   document.getElementById('reminder-text').value = '';
   document.getElementById('reminder-datetime')._flatpickr.clear();
@@ -172,7 +172,7 @@ setInterval(() => {
     }
   });
   if (updated) {
-    localStorage.setItem('my_reminders', JSON.stringify(reminders));
+    workspaceStorage.setItem('my_reminders', JSON.stringify(reminders));
     renderReminders();
   }
 }, 5000);
@@ -183,7 +183,7 @@ function showToast(message, type = 'info') {
   toastContainer.insertAdjacentHTML('beforeend', `
     <div id="${toastId}" class="toast align-items-center text-white bg-${type} border-0 shadow" role="alert">
       <div class="d-flex">
-        <div class="toast-body fw-medium"><i class="bi bi-bell-fill me-2"></i>${message}</div>
+        <div class="toast-body fw-medium"><i class="bi bi-bell-fill me-2"></i>${escapeHtml(message)}</div>
         <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
       </div>
     </div>

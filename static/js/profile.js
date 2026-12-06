@@ -1,6 +1,6 @@
 document.addEventListener("DOMContentLoaded", () => {
     const authArea = document.getElementById('auth-header-area');
-    let currentUser = JSON.parse(localStorage.getItem('currentUser'));
+    let currentUser = siteState.user;
   
     // 1. Отрисовка шапки (Кнопка "Войти" или Аватарка)
     function renderHeader() {
@@ -35,14 +35,15 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   
     // 2. Заполнение статистики и данных профиля
-    window.openProfileModal = function() {
+    window.openProfileModal = async function() {
       if (!currentUser) return;
       
       document.getElementById('profile-nickname').value = currentUser.username;
       updateAvatarPreview(currentUser.avatar, currentUser.isCustomAvatar);
   
       // Считаем статистику из localStorage
-      const posts = JSON.parse(localStorage.getItem('my_posts')) || [];
+      const preview = document.getElementById('profile-avatar-preview'); preview.dataset.newIcon=currentUser.avatar; preview.dataset.isCustom=String(currentUser.isCustomAvatar);
+      const posts = (await siteApi('/api/posts')).items;
       // Представим, что посты без флага published - это черновики
       const published = posts.filter(p => p.published).length; 
       const drafts = posts.length - published;
@@ -66,7 +67,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (!file) return;
   
       // Ограничение размера (например, до 500 КБ, чтобы не забить localStorage)
-      if (file.size > 500 * 1024) {
+      if (!['image/png','image/jpeg','image/gif'].includes(file.type) || file.size > 500 * 1024) {
         alert("Файл слишком большой! Выберите картинку до 500 КБ.");
         return;
       }
@@ -91,7 +92,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   
     // 5. Сохранение профиля
-    window.saveProfile = function() {
+    window.saveProfile = async function() {
       const newName = document.getElementById('profile-nickname').value.trim();
       const preview = document.getElementById('profile-avatar-preview');
       const newAvatar = preview.dataset.newIcon || currentUser.avatar;
@@ -99,12 +100,7 @@ document.addEventListener("DOMContentLoaded", () => {
   
       if (!newName) { alert('Никнейм не может быть пустым'); return; }
   
-      currentUser.username = newName;
-      currentUser.avatar = newAvatar;
-      currentUser.isCustomAvatar = isCustom;
-      
-      localStorage.setItem('currentUser', JSON.stringify(currentUser));
-      
+      try { currentUser=(await siteApi('/api/profile',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:newName,avatar:newAvatar})})).user; } catch(e){alert(e.message);return;}
       renderHeader();
       bootstrap.Modal.getInstance(document.getElementById('profileModal')).hide();
       
@@ -121,13 +117,8 @@ document.addEventListener("DOMContentLoaded", () => {
     };
   
     // 6. Выход
-    window.logout = function() {
-      localStorage.removeItem('currentUser');
-      currentUser = null;
-      renderHeader();
-      window.location.href = '/'; // Перезагрузка на главную
-    };
-  
+    window.logout = async function() { try { await workspaceQueue; await siteApi('/api/auth/logout',{method:'POST'}); location.href='/'; } catch(e){alert(e.message);} };
+
     function escapeHtml(s) {
       return String(s ?? "").replace(/[&<>"']/g, (c) => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",

@@ -8,6 +8,15 @@ from pathlib import Path
 from unittest.mock import patch
 
 import app
+from flask.testing import FlaskClient
+
+class CSRFClient(FlaskClient):
+    def open(self, *args, **kwargs):
+        with self.session_transaction() as sess:
+            token=sess.get("csrf")
+        if token:
+            kwargs.setdefault("headers", {})["X-CSRF-Token"]=token
+        return super().open(*args, **kwargs)
 
 
 class WebWorkflows(unittest.TestCase):
@@ -15,9 +24,14 @@ class WebWorkflows(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.env = patch.dict(os.environ, {'DB_PATH': str(Path(self.tmp.name) / 'test.db')})
         self.env.start()
+        self.old_client_class=app.app.test_client_class
+        app.app.test_client_class=CSRFClient
         self.client = app.app.test_client()
+        self.client.get("/login")
+        self.assertEqual(self.client.post("/api/auth/register",json={"username":"Автор теста","email":"test@example.com","password":"safe-password-123"}).status_code,201)
 
     def tearDown(self):
+        app.app.test_client_class=self.old_client_class
         self.env.stop()
         self.tmp.cleanup()
 
@@ -72,7 +86,7 @@ class WebWorkflows(unittest.TestCase):
         self.assertEqual(articles['items'][0]['kind'], 'post')
         self.assertEqual(articles['items'][0]['cover_url'], image['url'])
         self.assertIn('Новый текст', self.client.get(f'/publication/{post}').get_data(as_text=True))
-        self.assertEqual(self.client.get('/api/articles?author=Мой пост').json['count'], 1)
+        self.assertEqual(self.client.get('/api/articles?author=Автор теста').json['count'], 1)
         self.assertEqual(self.client.get('/api/articles?author=Другой').json['count'], 0)
         self.assertEqual(self.client.get('/api/articles?date_to=2000-01-01').json['count'], 0)
         self.assertEqual(self.client.patch(f'/api/posts/{post}', data={'title':'Исправлено','content':'Текст','remove_ids':str(file['id'])}).status_code, 200)

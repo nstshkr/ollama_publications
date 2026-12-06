@@ -21,7 +21,7 @@
     <div class="modal-body">
       <label class="form-label" for="edit-title">Заголовок</label><input class="form-control mb-3" id="edit-title" name="title" maxlength="500" required>
       <label class="form-label" for="edit-content">Текст</label><textarea class="form-control mb-3" id="edit-content" name="content" rows="10" maxlength="150000" required></textarea>
-      <h3 class="h6">Вложения</h3><div id="existing-files"></div>
+      <div id="edit-image-editor"></div><h3 class="h6">Вложения</h3><div id="existing-files"></div>
       <label class="form-label" for="edit-files">Добавить картинки и файлы</label><input class="form-control mb-2" type="file" id="edit-files" name="files" multiple>
       <div class="small text-muted mb-2">До 10 МиБ на файл, до 30 МиБ на пост. PNG, JPEG, GIF и WebP отображаются как изображения, прочие файлы скачиваются.</div>
       <div id="new-files"></div><div id="edit-error" class="text-danger mt-2" role="alert"></div>
@@ -32,5 +32,6 @@
 {% endblock %}
 
 {% block scripts %}
+<script src="{{ url_for('static', filename='js/post-layout.js') }}"></script>
 <script src="{{ url_for('static', filename='js/posts.js') }}"></script>
 {% endblock %}

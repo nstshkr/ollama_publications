@@ -2,12 +2,12 @@
 let notes = [];
 let folders = [];
 try {
-  const parsedNotes = JSON.parse(localStorage.getItem('my_notes'));
+  const parsedNotes = JSON.parse(workspaceStorage.getItem('my_notes'));
   if (Array.isArray(parsedNotes)) notes = parsedNotes;
 } catch(e) { console.error("Ошибка чтения заметок"); }
 
 try {
-  const parsedFolders = JSON.parse(localStorage.getItem('my_folders'));
+  const parsedFolders = JSON.parse(workspaceStorage.getItem('my_folders'));
   if (Array.isArray(parsedFolders)) folders = parsedFolders;
 } catch(e) { console.error("Ошибка чтения папок"); }
 
@@ -62,7 +62,7 @@ function renderFolders() {
   folders.forEach(f => {
     const isActive = currentFolder === f.id;
     html += `
-      <div class="list-group-item list-group-item-action d-flex justify-content-between align-items-center ${isActive ? 'active' : ''}" onclick="setFolder(${f.id}, '${escapeHtml(f.name)}')">
+      <div class="list-group-item list-group-item-action d-flex justify-content-between align-items-center ${isActive ? 'active' : ''}" onclick="setFolder(${f.id}, this.dataset.name)" data-name="${escapeHtml(f.name)}">
         <span><i class="bi bi-folder-fill me-2 ${isActive ? 'text-white' : 'text-warning'}"></i>${escapeHtml(f.name)}</span>
         <i class="bi bi-x-circle ${isActive ? 'text-white' : 'text-danger'} opacity-75" onclick="deleteFolder(${f.id}, event)" title="Удалить папку"></i>
       </div>
@@ -86,7 +86,7 @@ window.createFolder = function() {
   const name = document.getElementById('new-folder-name').value.trim();
   if (!name) return;
   folders.push({ id: Date.now(), name });
-  localStorage.setItem('my_folders', JSON.stringify(folders));
+  workspaceStorage.setItem('my_folders', JSON.stringify(folders));
   folderModal.hide();
   renderFolders();
 };
@@ -96,8 +96,8 @@ window.deleteFolder = function(id, event) {
   showConfirm('Удалить папку?', 'Заметки из неё переместятся в "Без папки".', () => {
     folders = folders.filter(f => f.id !== id);
     notes.forEach(n => { if (n.folderId === id) n.folderId = 'none'; });
-    localStorage.setItem('my_folders', JSON.stringify(folders));
-    localStorage.setItem('my_notes', JSON.stringify(notes));
+    workspaceStorage.setItem('my_folders', JSON.stringify(folders));
+    workspaceStorage.setItem('my_notes', JSON.stringify(notes));
     if (currentFolder === id) setFolder(null, 'Все заметки');
     renderFolders();
     renderNotes();
@@ -183,7 +183,7 @@ window.moveToFolder = function(noteId, folderId, event) {
   const note = notes.find(n => n.id === noteId);
   if (note) {
     note.folderId = folderId;
-    localStorage.setItem('my_notes', JSON.stringify(notes));
+    workspaceStorage.setItem('my_notes', JSON.stringify(notes));
     renderNotes();
   }
 };
@@ -200,7 +200,7 @@ window.deleteNote = function(id, event) {
   showConfirm('Удалить заметку?', 'Она исчезнет навсегда.', () => {
     notes = notes.filter(n => n.id !== id);
     selectedNotes.delete(id);
-    localStorage.setItem('my_notes', JSON.stringify(notes));
+    workspaceStorage.setItem('my_notes', JSON.stringify(notes));
     updateActionBar();
     renderNotes();
   });
@@ -269,7 +269,7 @@ document.getElementById('save-note-btn').addEventListener('click', () => {
     });
   }
   
-  localStorage.setItem('my_notes', JSON.stringify(notes));
+  workspaceStorage.setItem('my_notes', JSON.stringify(notes));
   noteModal.hide();
   renderNotes();
   if(currentFolder !== null) setFolder(currentFolder, folderTitle.textContent);
@@ -277,86 +277,21 @@ document.getElementById('save-note-btn').addEventListener('click', () => {
 
 
 // --- ГЕНЕРАЦИЯ ПОСТА ---
-let notesToGenerate = [];
-let selectedTemplatePhotos = 0;
-
-window.preparePostGeneration = function() {
-  notesToGenerate = notes.filter(n => selectedNotes.has(n.id));
-  openTemplateSelection();
-};
-
-window.generatePostsFromCurrentFolder = function() {
-  if (currentFolder === 'none') {
-    notesToGenerate = notes.filter(n => !n.folderId || n.folderId === 'none');
-  } else {
-    notesToGenerate = notes.filter(n => n.folderId === currentFolder);
-  }
-  if (notesToGenerate.length === 0) return;
-  openTemplateSelection();
-};
-
-function openTemplateSelection() {
-  document.getElementById('template-selection').classList.remove('d-none');
-  document.getElementById('template-selection').classList.add('d-flex');
-  document.getElementById('ollama-loading').classList.add('d-none');
-  document.getElementById('ollama-result').classList.add('d-none');
-  ollamaModal.show();
-}
-
-window.selectTemplate = function(photosCount) {
-  selectedTemplatePhotos = photosCount;
-  document.getElementById('template-selection').classList.add('d-none');
-  document.getElementById('template-selection').classList.remove('d-flex');
-  document.getElementById('ollama-loading').classList.remove('d-none');
-  document.getElementById('ollama-loading').classList.add('d-flex');
-  
-  setTimeout(() => {
-    const combinedText = notesToGenerate.map(n => n.text).join('. ');
-    document.getElementById('post-title').value = "Новый пост от " + new Date().toLocaleDateString();
-    document.getElementById('post-content').value = combinedText;
-    
-    document.getElementById('ollama-loading').classList.add('d-none');
-    document.getElementById('ollama-loading').classList.remove('d-flex');
-    document.getElementById('ollama-result').classList.remove('d-none');
-    document.getElementById('ollama-result').classList.add('d-flex');
-  }, 2000);
-}
-
-window.cancelPost = function() {
-  notesToGenerate = [];
-  ollamaModal.hide();
-};
-
-document.getElementById('publish-post-btn').addEventListener('click', () => {
-  const title = document.getElementById('post-title').value.trim() || 'Без названия';
-  const content = document.getElementById('post-content').value.trim();
-  
-  const posts = JSON.parse(localStorage.getItem('my_posts')) || [];
-  posts.unshift({
-    id: Date.now(),
-    title: title,
-    content: content,
-    date: new Date().toISOString(),
-    photosCount: selectedTemplatePhotos
-  });
-  localStorage.setItem('my_posts', JSON.stringify(posts));
-
-  selectedNotes.clear();
-  updateActionBar();
-  renderNotes();
-  ollamaModal.hide();
-  selectedTemplatePhotos = 0;
-  
-  const toastContainer = document.getElementById('toastContainer');
-  toastContainer.innerHTML = `
-    <div class="toast align-items-center text-white bg-success border-0 shadow show" role="alert">
-      <div class="d-flex">
-        <div class="toast-body fw-medium"><i class="bi bi-check-circle me-1"></i> Пост опубликован!</div>
-      </div>
-    </div>
-  `;
-  setTimeout(() => toastContainer.innerHTML = '', 3000);
-});
+let notesToGenerate=[], imageEditor=null, generation=0;
+const el=id=>document.getElementById(id);
+const getPost=()=>({title:el('post-title').value.trim(),content:el('post-content').value.trim()});
+function showStep(step){['template-selection','ollama-loading','ollama-result'].forEach(id=>{el(id).classList.toggle('d-none',id!==step);el(id).classList.toggle('d-flex',id===step);});}
+window.preparePostGeneration=()=>{notesToGenerate=notes.filter(n=>selectedNotes.has(n.id));openTemplateSelection();};
+window.generatePostsFromCurrentFolder=()=>{notesToGenerate=notes.filter(n=>currentFolder===null|| (currentFolder==='none'? !n.folderId||n.folderId==='none':n.folderId===currentFolder));openTemplateSelection();};
+function openTemplateSelection(){if(!notesToGenerate.length)return;el('generation-error').textContent='';showStep('template-selection');ollamaModal.show();}
+window.selectTemplate=async layout=>{const seq=++generation;showStep('ollama-loading');try{const data=await siteApi('/api/posts/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({notes:notesToGenerate.map(n=>n.text),research_query:el('research-query').value.trim()})});if(seq!==generation)return;
+ el('post-title').value=data.title;el('post-content').value=data.content;el('research-status').textContent=data.research_status||'';el('research-status').classList.toggle('d-none',!data.research_status);el('post-save-error').textContent='';imageEditor?.cancel();imageEditor=mountImageEditor(el('image-editor'),getPost,{layout});showStep('ollama-result');if(layout!=='text')imageEditor.find();
+ }catch(e){if(seq!==generation)return;showStep('template-selection');el('generation-error').textContent=e.message;}};
+window.cancelPost=()=>{generation++;imageEditor?.cancel();ollamaModal.hide();};
+el('ollamaModal').addEventListener('hidden.bs.modal',()=>{generation++;imageEditor?.cancel();});
+['post-title','post-content'].forEach(id=>el(id).addEventListener('input',()=>imageEditor?.redraw()));
+async function savePost(publish){const t=getPost();if(!t.title||!t.content){el('post-save-error').textContent='Заполните заголовок и текст';return;}const buttons=[el('publish-post-btn'),el('draft-post-btn')];buttons.forEach(b=>b.disabled=true);try{const data=await siteApi('/api/posts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...t,...imageEditor.values(),publish})});location.href=publish?'/publication/'+data.id:'/posts';}catch(e){el('post-save-error').textContent=e.message;}finally{buttons.forEach(b=>b.disabled=false);}}
+el('publish-post-btn').onclick=()=>savePost(true);el('draft-post-btn').onclick=()=>savePost(false);
 
 // Безопасное экранирование (теперь с защитой от обратных кавычек, чтобы не ломать шаблон)
 function escapeHtml(s) {
